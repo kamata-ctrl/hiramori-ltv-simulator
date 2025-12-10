@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3年間LTVシミュレーター | 平森先生の経営教室</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: #f8fafc;
+        }
+        .input-field {
+            transition: all 0.3s;
+        }
+        .input-field:focus {
+            border-color: #eab308;
+            box-shadow: 0 0 0 3px rgba(234, 179, 8, 0.2);
+        }
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+        .simulation-table {
+            font-size: 0.75rem;
+        }
+        .simulation-table th, .simulation-table td {
+            padding: 6px 8px;
+            text-align: right;
+            white-space: nowrap;
+        }
+        .simulation-table th:first-child, .simulation-table td:first-child {
+            text-align: left;
+        }
+        @media (max-width: 768px) {
+            .simulation-table {
+                font-size: 0.65rem;
+            }
+            .simulation-table th, .simulation-table td {
+                padding: 4px 4px;
+            }
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- Header -->
+    <header class="bg-slate-900 text-white py-8 px-4">
+        <div class="max-w-4xl mx-auto text-center">
+            <div class="inline-block bg-amber-500 text-slate-900 text-xs font-bold px-3 py-1 rounded-full mb-3">
+                平森先生の経営教室
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-black mb-3">
+                3年間<span class="text-amber-400">LTV</span>シミュレーター
+            </h1>
+            <p class="text-slate-400 text-sm">
+                離患率を下げるとLTVが上がり、売上がどう変わるか？<br>
+                あなたの院の数字で3年間をシミュレーション
+            </p>
+        </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto px-4 py-8 space-y-8">
+
+        <!-- STEP1: 基本データ入力 -->
+        <section class="bg-white rounded-2xl shadow-lg p-6">
+            <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                <span class="bg-slate-800 text-white w-7 h-7 rounded-full flex items-center justify-center text-sm">1</span>
+                現在の経営数値を入力
+            </h2>
+
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">年間総売上</label>
+                    <div class="flex items-center gap-1">
+                        <input type="number" id="annualRevenue" placeholder="1200"
+                               class="input-field w-full px-3 py-2 border-2 border-slate-200 rounded-lg text-lg font-bold"
+                               oninput="calculate()">
+                        <span class="text-sm text-slate-500">万円</span>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">年間カルテ枚数</label>
+                    <div class="flex items-center gap-1">
+                        <input type="number" id="annualVisits" placeholder="1200"
+                               class="input-field w-full px-3 py-2 border-2 border-slate-200 rounded-lg text-lg font-bold"
+                               oninput="calculate()">
+                        <span class="text-sm text-slate-500">枚</span>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">年間新規数</label>
+                    <div class="flex items-center gap-1">
+                        <input type="number" id="annualNewPatients" placeholder="240"
+                               class="input-field w-full px-3 py-2 border-2 border-slate-200 rounded-lg text-lg font-bold"
+                               oninput="calculate()">
+                        <span class="text-sm text-slate-500">人</span>
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs text-slate-500 mb-1">年間離患数</label>
+                    <div class="flex items-center gap-1">
+                        <input type="number" id="annualChurn" placeholder="240"
+                               class="input-field w-full px-3 py-2 border-2 border-slate-200 rounded-lg text-lg font-bold"
+                               oninput="calculate()">
+                        <span class="text-sm text-slate-500">人</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 計算結果サマリー -->
+            <div class="bg-slate-50 rounded-xl p-4">
+                <div class="grid grid-cols-2 md:grid-cols-5 gap-4 text-center">
+                    <div>
+                        <p class="text-xs text-slate-500">月平均売上</p>
+                        <p class="text-lg font-bold text-slate-800" id="monthlyRevenue">--</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-500">月平均カルテ</p>
+                        <p class="text-lg font-bold text-slate-800" id="monthlyVisits">--</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-500">カルテ単価</p>
+                        <p class="text-lg font-bold text-slate-800" id="avgTicket">--</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-500">月平均新規</p>
+                        <p class="text-lg font-bold text-slate-800" id="monthlyNew">--</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-slate-500">現在の離患率</p>
+                        <p class="text-lg font-bold text-red-500" id="churnRate">--</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 現在のLTV -->
+            <div class="bg-slate-800 text-white rounded-xl p-6 mt-4 text-center">
+                <p class="text-sm text-slate-400 mb-1">あなたの院の現在のLTV</p>
+                <p class="text-4xl font-black text-amber-400" id="currentLTV">-- 万円</p>
+                <p class="text-xs text-slate-500 mt-2">計算式: カルテ単価 × (100% ÷ 離患率)</p>
+            </div>
+        </section>
+
+        <!-- STEP2: 改善シミュレーション -->
+        <section class="bg-white rounded-2xl shadow-lg p-6">
+            <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                <span class="bg-amber-500 text-white w-7 h-7 rounded-full flex items-center justify-center text-sm">2</span>
+                離患率を改善したら？
+            </h2>
+
+            <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-6">
+                <div class="flex flex-wrap items-center gap-4 justify-center">
+                    <div class="text-center">
+                        <p class="text-xs text-slate-500 mb-1">現在の離患率</p>
+                        <p class="text-2xl font-bold text-red-500" id="currentChurnDisplay">20%</p>
+                    </div>
+                    <div class="text-2xl text-slate-400">→</div>
+                    <div class="text-center">
+                        <p class="text-xs text-slate-500 mb-1">目標離患率</p>
+                        <div class="flex items-center gap-1">
+                            <input type="number" id="targetChurnRate" placeholder="10" value="10"
+                                   class="input-field w-20 px-3 py-2 border-2 border-amber-400 rounded-lg text-2xl font-bold text-center text-amber-600"
+                                   oninput="simulate()">
+                            <span class="text-xl text-amber-600 font-bold">%</span>
+                        </div>
+                    </div>
+                    <div class="text-2xl text-slate-400">→</div>
+                    <div class="text-center">
+                        <p class="text-xs text-slate-500 mb-1">改善後LTV</p>
+                        <p class="text-2xl font-bold text-green-600" id="targetLTV">10 万円</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- LTV比較 -->
+            <div class="grid grid-cols-2 gap-4 mb-6">
+                <div class="bg-slate-100 rounded-xl p-4 text-center border-2 border-slate-200">
+                    <p class="text-sm text-slate-500 mb-1">現状維持</p>
+                    <p class="text-xs text-slate-400">離患率 <span id="comp-current-churn">20</span>%</p>
+                    <p class="text-3xl font-black text-slate-600 mt-2">LTV <span id="comp-current-ltv">5</span>万</p>
+                </div>
+                <div class="bg-green-50 rounded-xl p-4 text-center border-2 border-green-400">
+                    <p class="text-sm text-green-700 mb-1">改善後</p>
+                    <p class="text-xs text-green-600">離患率 <span id="comp-target-churn">10</span>%</p>
+                    <p class="text-3xl font-black text-green-600 mt-2">LTV <span id="comp-target-ltv">10</span>万</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- STEP3: 3年間シミュレーション結果 -->
+        <section class="bg-white rounded-2xl shadow-lg p-6">
+            <h2 class="text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                <span class="bg-green-500 text-white w-7 h-7 rounded-full flex items-center justify-center text-sm">3</span>
+                3年間シミュレーション結果
+            </h2>
+
+            <!-- 年間サマリーテーブル -->
+            <div class="overflow-x-auto mb-6">
+                <table class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-slate-100">
+                            <th class="px-4 py-3 text-left rounded-tl-lg">期間</th>
+                            <th class="px-4 py-3 text-right">現状維持</th>
+                            <th class="px-4 py-3 text-right bg-green-50 text-green-700">改善後</th>
+                            <th class="px-4 py-3 text-right text-amber-600 rounded-tr-lg">差額</th>
+                        </tr>
+                    </thead>
+                    <tbody id="yearlyTable">
+                        <tr class="border-b">
+                            <td class="px-4 py-3 font-bold">1年目</td>
+                            <td class="px-4 py-3 text-right" id="y1-current">1,200万円</td>
+                            <td class="px-4 py-3 text-right bg-green-50 font-bold" id="y1-improved">1,750万円</td>
+                            <td class="px-4 py-3 text-right text-amber-600 font-bold" id="y1-diff">+550万円</td>
+                        </tr>
+                        <tr class="border-b">
+                            <td class="px-4 py-3 font-bold">2年目</td>
+                            <td class="px-4 py-3 text-right" id="y2-current">1,200万円</td>
+                            <td class="px-4 py-3 text-right bg-green-50 font-bold" id="y2-improved">2,184万円</td>
+                            <td class="px-4 py-3 text-right text-amber-600 font-bold" id="y2-diff">+984万円</td>
+                        </tr>
+                        <tr class="border-b">
+                            <td class="px-4 py-3 font-bold">3年目</td>
+                            <td class="px-4 py-3 text-right" id="y3-current">1,200万円</td>
+                            <td class="px-4 py-3 text-right bg-green-50 font-bold" id="y3-improved">2,356万円</td>
+                            <td class="px-4 py-3 text-right text-amber-600 font-bold" id="y3-diff">+1,156万円</td>
+                        </tr>
+                        <tr class="bg-slate-800 text-white">
+                            <td class="px-4 py-3 font-bold rounded-bl-lg">3年間合計</td>
+                            <td class="px-4 py-3 text-right" id="total-current">3,600万円</td>
+                            <td class="px-4 py-3 text-right bg-slate-700 font-bold" id="total-improved">6,290万円</td>
+                            <td class="px-4 py-3 text-right text-amber-400 font-bold rounded-br-lg" id="total-diff">+2,690万円</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- 3年間の累積差額ハイライト -->
+            <div class="bg-gradient-to-r from-amber-500 to-amber-600 text-white rounded-2xl p-8 text-center shadow-lg">
+                <p class="text-sm opacity-90 mb-2">3年間の累積差額</p>
+                <p class="text-5xl md:text-6xl font-black" id="totalImpact">+2,690万円</p>
+                <p class="text-sm opacity-80 mt-3">
+                    離患率を改善するだけで、これだけの売上差が生まれます
+                </p>
+            </div>
+
+            <!-- チャート -->
+            <div class="mt-8">
+                <h3 class="text-sm font-bold text-slate-600 mb-4">売上推移グラフ（3年間）</h3>
+                <div class="chart-container">
+                    <canvas id="revenueChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- 月別詳細（折りたたみ） -->
+        <section class="bg-white rounded-2xl shadow-lg p-6">
+            <details>
+                <summary class="cursor-pointer text-lg font-bold text-slate-800 mb-4 flex items-center gap-2">
+                    <span class="text-slate-400">📋</span>
+                    月別詳細データ（クリックで展開）
+                </summary>
+
+                <div class="mt-4 space-y-6">
+                    <!-- 1年目 -->
+                    <div>
+                        <h4 class="font-bold text-slate-700 mb-2 bg-slate-100 px-3 py-2 rounded">1年目</h4>
+                        <div class="overflow-x-auto">
+                            <table class="simulation-table w-full border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 text-slate-500">
+                                        <th>月</th>
+                                        <th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th>
+                                        <th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th>
+                                        <th class="bg-slate-200">合計</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="monthly-y1">
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 2年目 -->
+                    <div>
+                        <h4 class="font-bold text-slate-700 mb-2 bg-slate-100 px-3 py-2 rounded">2年目</h4>
+                        <div class="overflow-x-auto">
+                            <table class="simulation-table w-full border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 text-slate-500">
+                                        <th>月</th>
+                                        <th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th>
+                                        <th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th>
+                                        <th class="bg-slate-200">合計</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="monthly-y2">
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 3年目 -->
+                    <div>
+                        <h4 class="font-bold text-slate-700 mb-2 bg-slate-100 px-3 py-2 rounded">3年目</h4>
+                        <div class="overflow-x-auto">
+                            <table class="simulation-table w-full border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-50 text-slate-500">
+                                        <th>月</th>
+                                        <th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th>
+                                        <th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th>
+                                        <th class="bg-slate-200">合計</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="monthly-y3">
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </details>
+        </section>
+
+        <!-- 計算式の説明 -->
+        <section class="bg-amber-50 border border-amber-200 rounded-2xl p-6">
+            <h3 class="font-bold text-amber-800 mb-3">💡 計算ロジックの解説</h3>
+            <div class="text-sm text-slate-700 space-y-2">
+                <p><strong>離患率20%の場合:</strong> 毎月20人が新規で来て、20人が離患 → カルテ枚数は増えない（横ばい）</p>
+                <p><strong>離患率10%の場合:</strong> 毎月20人が新規で来て、10人しか離患しない → 毎月10人ずつカルテが積み上がる</p>
+                <p class="pt-2 border-t border-amber-200 mt-2">
+                    <strong>LTV = カルテ単価 × (100% ÷ 離患率)</strong><br>
+                    離患率を半分にすると、LTVは2倍になります。
+                </p>
+            </div>
+        </section>
+
+        <!-- リセットボタン -->
+        <div class="text-center">
+            <button onclick="resetAll()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold px-8 py-3 rounded-full transition-all">
+                🔄 リセットして最初から
+            </button>
+        </div>
+
+        <!-- 講義へのリンク -->
+        <section class="bg-slate-800 text-white rounded-2xl p-6 text-center">
+            <p class="text-slate-400 mb-3">この計算の詳しい解説は講義で</p>
+            <div class="flex flex-wrap justify-center gap-4">
+                <a href="https://kamata-ctrl.github.io/hiramori-productivity-lecture/"
+                   class="inline-block bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold px-6 py-2 rounded-full transition-all text-sm">
+                    Vol.1: 一人生産性175万円の秘密
+                </a>
+                <a href="https://kamata-ctrl.github.io/hiramori-churn-lecture/"
+                   class="inline-block bg-white hover:bg-slate-100 text-slate-800 font-bold px-6 py-2 rounded-full transition-all text-sm">
+                    Vol.2: 離患率特別講義
+                </a>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-slate-100 text-slate-500 text-center py-6 text-sm border-t border-slate-200">
+        <p>&copy; 平森先生の経営教室 | All Rights Reserved.</p>
+    </footer>
+
+    <script>
+        // グローバル変数
+        let chart = null;
+        let currentData = {
+            monthlyRevenue: 100,
+            monthlyVisits: 100,
+            avgTicket: 1, // 万円
+            monthlyNew: 20,
+            churnRate: 20,
+            ltv: 5
+        };
+
+        // 数値フォーマット
+        function formatNumber(num, decimals = 0) {
+            if (isNaN(num) || !isFinite(num)) return '--';
+            return Math.round(num).toLocaleString('ja-JP');
+        }
+
+        // メイン計算（STEP1）
+        function calculate() {
+            const annualRevenue = parseFloat(document.getElementById('annualRevenue').value) || 0;
+            const annualVisits = parseFloat(document.getElementById('annualVisits').value) || 0;
+            const annualNewPatients = parseFloat(document.getElementById('annualNewPatients').value) || 0;
+            const annualChurn = parseFloat(document.getElementById('annualChurn').value) || 0;
+
+            if (annualRevenue === 0 || annualVisits === 0) return;
+
+            // 月平均計算
+            const monthlyRevenue = annualRevenue / 12;
+            const monthlyVisits = annualVisits / 12;
+            const monthlyNew = annualNewPatients / 12;
+
+            // カルテ単価（万円）
+            const avgTicket = annualRevenue / annualVisits;
+
+            // 離患率（%）
+            const churnRate = (annualChurn / annualVisits) * 100;
+
+            // LTV計算（万円）
+            const ltv = churnRate > 0 ? avgTicket * (100 / churnRate) : 0;
+
+            // 表示更新
+            document.getElementById('monthlyRevenue').textContent = formatNumber(monthlyRevenue) + '万円';
+            document.getElementById('monthlyVisits').textContent = formatNumber(monthlyVisits) + '枚';
+            document.getElementById('avgTicket').textContent = formatNumber(avgTicket * 10000) + '円';
+            document.getElementById('monthlyNew').textContent = formatNumber(monthlyNew) + '人';
+            document.getElementById('churnRate').textContent = formatNumber(churnRate, 1) + '%';
+            document.getElementById('currentLTV').textContent = formatNumber(ltv, 1) + ' 万円';
+
+            // グローバル変数更新
+            currentData = {
+                monthlyRevenue,
+                monthlyVisits,
+                avgTicket,
+                monthlyNew,
+                churnRate,
+                ltv
+            };
+
+            // 比較表示更新
+            document.getElementById('currentChurnDisplay').textContent = formatNumber(churnRate, 1) + '%';
+            document.getElementById('comp-current-churn').textContent = formatNumber(churnRate, 1);
+            document.getElementById('comp-current-ltv').textContent = formatNumber(ltv, 1);
+
+            // シミュレーション実行
+            simulate();
+        }
+
+        // シミュレーション計算（STEP2, STEP3）
+        function simulate() {
+            const targetChurnRate = parseFloat(document.getElementById('targetChurnRate').value) || 10;
+
+            if (currentData.avgTicket === 0) return;
+
+            // 目標LTV計算
+            const targetLTV = currentData.avgTicket * (100 / targetChurnRate);
+
+            // 表示更新
+            document.getElementById('targetLTV').textContent = formatNumber(targetLTV, 1) + ' 万円';
+            document.getElementById('comp-target-churn').textContent = formatNumber(targetChurnRate, 1);
+            document.getElementById('comp-target-ltv').textContent = formatNumber(targetLTV, 1);
+
+            // 3年間シミュレーション実行
+            const results = runSimulation(currentData, targetChurnRate);
+
+            // 結果表示
+            displayResults(results);
+            updateChart(results);
+            displayMonthlyTables(results);
+        }
+
+        // 3年間シミュレーション
+        function runSimulation(data, targetChurnRate) {
+            const avgTicket = data.avgTicket; // 万円
+            const monthlyNew = data.monthlyNew;
+            const currentChurnRate = data.churnRate / 100; // 小数に変換
+            const targetChurnRateDecimal = targetChurnRate / 100;
+
+            // 初期カルテ枚数
+            const initialCards = data.monthlyVisits;
+
+            // 現状維持シミュレーション（離患率そのまま）
+            let currentCards = initialCards;
+            const currentMonthly = [];
+            const currentYearly = [];
+
+            for (let year = 0; year < 3; year++) {
+                let yearTotal = 0;
+                for (let month = 0; month < 12; month++) {
+                    // 離患数 = 現在のカルテ × 離患率
+                    const churned = currentCards * currentChurnRate;
+                    // 新しいカルテ枚数 = 現在 - 離患 + 新規
+                    currentCards = currentCards - churned + monthlyNew;
+                    // 売上 = カルテ枚数 × 単価
+                    const revenue = currentCards * avgTicket;
+                    currentMonthly.push({
+                        cards: Math.round(currentCards),
+                        revenue: Math.round(revenue)
+                    });
+                    yearTotal += revenue;
+                }
+                currentYearly.push(Math.round(yearTotal));
+            }
+
+            // 改善後シミュレーション
+            let improvedCards = initialCards;
+            const improvedMonthly = [];
+            const improvedYearly = [];
+
+            for (let year = 0; year < 3; year++) {
+                let yearTotal = 0;
+                for (let month = 0; month < 12; month++) {
+                    const churned = improvedCards * targetChurnRateDecimal;
+                    improvedCards = improvedCards - churned + monthlyNew;
+                    const revenue = improvedCards * avgTicket;
+                    improvedMonthly.push({
+                        cards: Math.round(improvedCards),
+                        revenue: Math.round(revenue)
+                    });
+                    yearTotal += revenue;
+                }
+                improvedYearly.push(Math.round(yearTotal));
+            }
+
+            return {
+                currentMonthly,
+                improvedMonthly,
+                currentYearly,
+                improvedYearly,
+                avgTicket,
+                monthlyNew
+            };
+        }
+
+        // 結果表示
+        function displayResults(results) {
+            const { currentYearly, improvedYearly } = results;
+
+            // 年別表示
+            for (let i = 0; i < 3; i++) {
+                document.getElementById(`y${i+1}-current`).textContent = formatNumber(currentYearly[i]) + '万円';
+                document.getElementById(`y${i+1}-improved`).textContent = formatNumber(improvedYearly[i]) + '万円';
+                document.getElementById(`y${i+1}-diff`).textContent = '+' + formatNumber(improvedYearly[i] - currentYearly[i]) + '万円';
+            }
+
+            // 合計
+            const totalCurrent = currentYearly.reduce((a, b) => a + b, 0);
+            const totalImproved = improvedYearly.reduce((a, b) => a + b, 0);
+            const totalDiff = totalImproved - totalCurrent;
+
+            document.getElementById('total-current').textContent = formatNumber(totalCurrent) + '万円';
+            document.getElementById('total-improved').textContent = formatNumber(totalImproved) + '万円';
+            document.getElementById('total-diff').textContent = '+' + formatNumber(totalDiff) + '万円';
+            document.getElementById('totalImpact').textContent = '+' + formatNumber(totalDiff) + '万円';
+        }
+
+        // チャート更新
+        function updateChart(results) {
+            const ctx = document.getElementById('revenueChart').getContext('2d');
+
+            // ラベル生成（36ヶ月）
+            const labels = [];
+            for (let y = 1; y <= 3; y++) {
+                for (let m = 1; m <= 12; m++) {
+                    labels.push(`${y}年${m}月`);
+                }
+            }
+
+            // データ
+            const currentData = results.currentMonthly.map(d => d.revenue);
+            const improvedData = results.improvedMonthly.map(d => d.revenue);
+
+            if (chart) {
+                chart.destroy();
+            }
+
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: '改善後',
+                            data: improvedData,
+                            borderColor: '#22c55e',
+                            backgroundColor: 'rgba(34, 197, 94, 0.1)',
+                            borderWidth: 3,
+                            fill: true,
+                            tension: 0.3
+                        },
+                        {
+                            label: '現状維持',
+                            data: currentData,
+                            borderColor: '#94a3b8',
+                            borderWidth: 2,
+                            borderDash: [5, 5],
+                            tension: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom' },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => context.dataset.label + ': ' + formatNumber(context.parsed.y) + '万円'
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            title: { display: true, text: '月間売上（万円）' }
+                        },
+                        x: {
+                            ticks: {
+                                maxTicksLimit: 12,
+                                callback: function(value, index) {
+                                    // 年の切り替わりのみ表示
+                                    if (index % 12 === 0) {
+                                        return `${Math.floor(index / 12) + 1}年目`;
+                                    }
+                                    return '';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 月別テーブル表示
+        function displayMonthlyTables(results) {
+            const { currentMonthly, improvedMonthly, avgTicket, monthlyNew } = results;
+
+            for (let year = 0; year < 3; year++) {
+                const tbody = document.getElementById(`monthly-y${year + 1}`);
+                const startIdx = year * 12;
+
+                // 現状維持の行
+                let currentRow = '<tr class="bg-slate-50"><td class="font-bold text-slate-500">現状</td>';
+                let currentTotal = 0;
+                for (let m = 0; m < 12; m++) {
+                    const val = currentMonthly[startIdx + m].revenue;
+                    currentRow += `<td>${formatNumber(val)}</td>`;
+                    currentTotal += val;
+                }
+                currentRow += `<td class="bg-slate-200 font-bold">${formatNumber(currentTotal)}</td></tr>`;
+
+                // 改善後の行
+                let improvedRow = '<tr class="bg-green-50"><td class="font-bold text-green-600">改善後</td>';
+                let improvedTotal = 0;
+                for (let m = 0; m < 12; m++) {
+                    const val = improvedMonthly[startIdx + m].revenue;
+                    improvedRow += `<td class="text-green-700">${formatNumber(val)}</td>`;
+                    improvedTotal += val;
+                }
+                improvedRow += `<td class="bg-green-200 font-bold text-green-800">${formatNumber(improvedTotal)}</td></tr>`;
+
+                // カルテ枚数の行（改善後のみ）
+                let cardsRow = '<tr class="text-slate-400"><td class="text-xs">カルテ枚数</td>';
+                for (let m = 0; m < 12; m++) {
+                    cardsRow += `<td class="text-xs">${formatNumber(improvedMonthly[startIdx + m].cards)}枚</td>`;
+                }
+                cardsRow += '<td></td></tr>';
+
+                tbody.innerHTML = currentRow + improvedRow + cardsRow;
+            }
+        }
+
+        // リセット
+        function resetAll() {
+            document.getElementById('annualRevenue').value = '';
+            document.getElementById('annualVisits').value = '';
+            document.getElementById('annualNewPatients').value = '';
+            document.getElementById('annualChurn').value = '';
+            document.getElementById('targetChurnRate').value = '10';
+
+            document.getElementById('monthlyRevenue').textContent = '--';
+            document.getElementById('monthlyVisits').textContent = '--';
+            document.getElementById('avgTicket').textContent = '--';
+            document.getElementById('monthlyNew').textContent = '--';
+            document.getElementById('churnRate').textContent = '--';
+            document.getElementById('currentLTV').textContent = '-- 万円';
+
+            currentData = {
+                monthlyRevenue: 100,
+                monthlyVisits: 100,
+                avgTicket: 1,
+                monthlyNew: 20,
+                churnRate: 20,
+                ltv: 5
+            };
+
+            // デフォルト値でシミュレーション
+            setDefaultValues();
+        }
+
+        // デフォルト値設定
+        function setDefaultValues() {
+            document.getElementById('annualRevenue').value = '1200';
+            document.getElementById('annualVisits').value = '1200';
+            document.getElementById('annualNewPatients').value = '240';
+            document.getElementById('annualChurn').value = '240';
+            calculate();
+        }
+
+        // 初期化
+        document.addEventListener('DOMContentLoaded', () => {
+            setDefaultValues();
+        });
+    </script>
+</body>
+</html>
